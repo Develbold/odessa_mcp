@@ -1,0 +1,29 @@
+# Runtime-only secrets (contact for the polite-use User-Agent, etc.)
+.env
+
+# Operator verification fixtures — real personal data, never tracked
+verification-fixtures.json
+
+# Local interpreter/tooling state (never tracked)
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+
+# odessa_mcp runtime state (per-run crawl state, operator watchlist)
+.odessa_state/
+
+# odessa_tool-style personal-data artifacts (INV-05 policy) — populated by tasks:
+*_review*.jsonl
+*_review*.json
+*sidecar*.jsonl
+odessa_results/
+.odessa_cache/
+
+# INV-05 operator watchlist: the author's real family names. Canonical location
+# is the repo root (moved out of .gsd/ on 2026-12-01); never tracked.
+/personal_data_watchlist.txt
+# INV-05 exact given+family relatives list generated from the operator review
+# export; uncommitted operator state, never tracked.
+/personal_relatives.txt

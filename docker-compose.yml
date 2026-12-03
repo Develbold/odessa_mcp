@@ -1,0 +1,70 @@
+# One local Gramps Web instance for the odessa_mcp transmission routes.
+#
+# Local-first (charter C4): the API is published on loopback only and the
+# broker has no host port. Both transmission routes use this single instance
+# and its one SQLite tree.
+#
+# The image tag is pinned to the release line that carries Gramps Web API
+# 3.26 (Gramps 6.0.x). Do not float to :latest: the API version governs the
+# write surface and the SQLite single-writer behaviour this project relies on.
+#
+# GRAMPSWEB_SECRET_KEY comes from the gitignored checkout-root .env, which
+# Docker Compose loads automatically; the required-variable form makes a
+# missing secret a startup failure instead of a blank one.
+
+services:
+  grampsweb: &grampsweb
+    image: ghcr.io/gramps-project/grampsweb:26.11.3
+    restart: unless-stopped
+    ports:
+      # Loopback only: never expose the instance to non-local clients (C4).
+      - "127.0.0.1:5055:5000"
+    environment:
+      # Single-tree mode: the tree is created empty on first start if absent.
+      GRAMPSWEB_TREE: "odessa-target"
+      # New trees must be SQLite; a legacy BSDDB tree is refused, not converted.
+      GRAMPSWEB_NEW_DB_BACKEND: "sqlite"
+      GRAMPSWEB_BASE_URL: "http://localhost:5055"
+      GRAMPSWEB_SECRET_KEY: "${GRAMPSWEB_SECRET_KEY:?set GRAMPSWEB_SECRET_KEY in the gitignored .env}"
+      GRAMPSWEB_CELERY_CONFIG__broker_url: "redis://grampsweb_redis:6379/0"
+      GRAMPSWEB_CELERY_CONFIG__result_backend: "redis://grampsweb_redis:6379/0"
+      GRAMPSWEB_RATELIMIT_STORAGE_URI: "redis://grampsweb_redis:6379/1"
+      # The SQLite backend tolerates one writer; more workers fail tree
+      # creation/import with "database is locked".
+      GUNICORN_NUM_WORKERS: "1"
+      GRAMPSWEB_DISABLE_TELEMETRY: "true"
+    depends_on:
+      - grampsweb_redis
+    volumes:
+      - gramps_users:/app/users
+      - gramps_index:/app/indexdir
+      - gramps_thumb_cache:/app/thumbnail_cache
+      - gramps_cache:/app/cache
+      - gramps_secret:/app/secret
+      - gramps_db:/root/.gramps/grampsdb
+      - gramps_media:/app/media
+      - gramps_tmp:/tmp
+
+  grampsweb_celery:
+    <<: *grampsweb
+    ports: []
+    depends_on:
+      - grampsweb
+      - grampsweb_redis
+    # One background worker keeps background tasks serialized; transmissions
+    # additionally serialize on the application transmit slot.
+    command: celery -A gramps_webapi.celery worker --loglevel=INFO --concurrency=1
+
+  grampsweb_redis:
+    image: docker.io/valkey/valkey:8-alpine
+    restart: unless-stopped
+
+volumes:
+  gramps_users:
+  gramps_index:
+  gramps_thumb_cache:
+  gramps_cache:
+  gramps_secret:
+  gramps_db:
+  gramps_media:
+  gramps_tmp:

@@ -1,0 +1,48 @@
+#!/bin/sh
+# INV-05 pre-commit gate: refuse a commit that reintroduces watchlisted
+# personal data into the tracked tree.
+#
+# Enable once per clone:  git config core.hooksPath .githooks
+#
+# Enablement is mandatory and provable, not opt-in: `make verify-inv05` fails
+# nonzero when this hook is not wired or the watchlist below is absent, and the
+# `verify`/`ship` targets run that check unconditionally.
+#
+# The watchlist is uncommitted operator state (default
+# .odessa_state/personal_data_watchlist.txt, gitignored like .env). The scanner
+# fails closed when it is absent, so the gate never passes vacuously: a
+# checkout without operator watchlist state cannot commit until one is
+# supplied. Override the path for tests or a shared operator watchlist with
+# PERSONAL_DATA_WATCHLIST.
+set -u
+
+repo_root=$(git rev-parse --show-toplevel 2>/dev/null) || repo_root=$(pwd)
+hook_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+scanner="$hook_dir/../scripts/scan_personal_data.py"
+
+if [ ! -f "$scanner" ]; then
+    printf '%s\n' \
+        "pre-commit: BLOCKED INV-05 scan unavailable -- expected $scanner." \
+        "Fix the checkout; do not bypass the guard." >&2
+    exit 1
+fi
+
+# `git ls-files` is cwd-scoped: scanning from a subdirectory would silently
+# skip the rest of the tree.
+cd "$repo_root" || exit 1
+
+python3 "$scanner" --tree
+status=$?
+
+if [ "$status" -eq 0 ]; then
+    printf '%s\n' "pre-commit: INV-05 personal-data scan clean." >&2
+    exit 0
+fi
+
+# Failure: the scanner already surfaced its own file:line diagnostics (stdout
+# is never committed) or its fail-closed watchlist error. Never silently
+# swallow a hit or a missing watchlist.
+printf '%s\n' \
+    "pre-commit: BLOCKED by INV-05 -- the watched-personal-data scan did not pass." \
+    "Replace the offending rows or supply the operator watchlist; do not bypass the guard." >&2
+exit 1
