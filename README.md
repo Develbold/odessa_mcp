@@ -5,6 +5,14 @@ An MCP server for agent-driven genealogical research on
 search database. It wraps the `odessa_tool` extraction package and exposes it
 to AI agents as four MCP tools over stdio.
 
+## Status
+
+> **Experimental.** This tool is under active development and is provided
+> as-is, without warranty. Use it at your own risk. The server makes live,
+> polite requests to odessa3.org only after a confirmed disclosure, but the
+> tool contract, the safety posture, and the extraction format are still
+> evolving — expect breaking changes between releases.
+
 ## What it does
 
 An agent connects over MCP (stdio), confirms a polite-use disclosure, and asks
@@ -112,3 +120,36 @@ live E2E runs only with `ODESSA_LIVE_TESTS=1` + `ODESSA_LIVE_TEST_CONTACT`.
   live-test subjects are long-dead public figures).
 - Quotations and run state are gitignored; server logs carry URLs and counts
   only.
+
+## Development pipeline
+
+odessa_mcp is developed with [GSD Path](https://github.com/open-gsd/gsd-path),
+a disk-backed pipeline for AI coding agents. Each milestone runs through gated
+phases — inspect → define → research → decide → plan → build → ship — and
+every handoff (intent, research evidence, plan, task landings, wave reviews)
+is archived as the milestone ships. Plans and build waves pass a cross-AI
+review panel before landing, and each shipped milestone keeps its full
+verification record.
+
+Milestones shipped so far:
+
+| Milestone | Delivered |
+|---|---|
+| M001 — fact-extraction skeleton | MCP v2 stdio server, the four-tool contract, and the polite-use posture |
+| M002 — gramps-transmission | upstream source adoption, the children-discovery reachability fix, the upstream feature-request list, and confirmation-gated Gramps transmission |
+| M003 — upstream re-pin and hardening | `odessa_search_tool` pinned at v0.4.0, full seam audit, hardening of the consumed code paths, and live spike verification |
+
+## Models used
+
+Development pairs one coding agent with a two-family cross-AI review panel.
+The durable program default recorded in the project charter is
+`deepseek,kimi`:
+
+| Role | Models | Milestones |
+|---|---|---|
+| Plan and wave review panels | `deepseek-v4-pro:0813` + `kimi-k3.1-pro` | M001, M002 |
+| Plan and wave review panels | `kimi-k3.1-pro` | M003 |
+| Authoring and orchestration | OpenCode coding agent | all |
+
+Each panel receipt records the model that produced the review. Commits
+composed by the agent carry `Coding-agent` and `Model` trailers.
